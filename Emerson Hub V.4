@@ -1,0 +1,138 @@
+local Hub = {}
+Hub.__index = Hub
+
+Hub.Title = "Emerson Hub"
+Hub.Version = "1.0"
+Hub.Modules = {}
+Hub.UI = {}
+
+local tpPosition = nil
+local multiJumpEnabled = false
+local extraJumps = 2
+local speedBoostEnabled = false
+
+local function Create(class, props)
+    local obj = Instance.new(class)
+    if props then
+        for k,v in pairs(props) do
+            if k == "Parent" then obj.Parent = v else obj[k] = v end
+        end
+    end
+    return obj
+end
+
+function Hub:CreateUI()
+    if self.UI.Root and self.UI.Root.Parent then return end
+
+    local player = game:GetService("Players").LocalPlayer
+    local screen = Create('ScreenGui', {Parent = player:WaitForChild('PlayerGui'), Name = 'EmersonHub_GUI'})
+    local main = Create('Frame', {Parent = screen, Size = UDim2.new(0,420,0,360), Position = UDim2.new(0.5,-210,0.5,-180), BackgroundColor3 = Color3.fromRGB(30,30,30), BorderSizePixel = 0})
+    Create('UICorner', {Parent = main})
+
+    Create('TextLabel', {Parent = main, Size = UDim2.new(1,0,0,48), BackgroundTransparency = 1, Text = self.Title .. " — v"..self.Version, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0,12,0,0)})
+    Create('ImageLabel', {Parent = main, Size = UDim2.new(0,32,0,32), Position = UDim2.new(0,370,0,8), BackgroundTransparency = 1, Image = "rbxassetid://6031068426"})
+
+    local modulesFrame = Create('ScrollingFrame', {Parent = main, Size = UDim2.new(1,-20,1,-76), Position = UDim2.new(0,10,0,56), BackgroundTransparency = 1, CanvasSize = UDim2.new(0,0,0,0), ScrollBarThickness = 6})
+    modulesFrame.UIListLayout = Create('UIListLayout', {Parent = modulesFrame, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0,8)})
+
+    local minimizeBtn = Create('TextButton', {Parent = main, Text = '-', Size = UDim2.new(0,28,0,28), Position = UDim2.new(1,-36,0,8), BackgroundTransparency = 0.8, BackgroundColor3 = Color3.fromRGB(60,120,200)})
+    Create('UICorner', {Parent = minimizeBtn})
+    minimizeBtn.MouseButton1Click:Connect(function()
+        modulesFrame.Visible = not modulesFrame.Visible
+    end)
+
+    self.UI = {Root = screen, Main = main, ModulesFrame = modulesFrame}
+end
+
+function Hub:RegisterModule(name, callback)
+    if self.Modules[name] then return end
+    self:CreateModuleButton(name, callback)
+end
+
+function Hub:CreateModuleButton(name, callback)
+    self:CreateUI()
+    local parent = self.UI.ModulesFrame
+
+    local container = Create('Frame', {Parent = parent, Size = UDim2.new(1,-12,0,48), BackgroundColor3 = Color3.fromRGB(40,40,40), BorderSizePixel = 0})
+    Create('UICorner', {Parent = container})
+    Create('TextLabel', {Parent = container, Text = name, Size = UDim2.new(0.7,0,1,0), BackgroundTransparency = 1, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.Gotham, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.02,0,0,0)})
+
+    local btn = Create('TextButton', {Parent = container, Text = 'USAR', Size = UDim2.new(0,72,0,32), Position = UDim2.new(1,-86,0.5,-16), BackgroundColor3 = Color3.fromRGB(90,90,90)})
+    Create('UICorner', {Parent = btn})
+
+    btn.MouseButton1Click:Connect(function()
+        callback()
+    end)
+
+    local layout = parent:FindFirstChildOfClass('UIListLayout')
+    parent.CanvasSize = UDim2.new(0,0,0, layout.AbsoluteContentSize.Y + 12)
+end
+
+Hub:CreateUI()
+
+-- TP 1: Guardar posición
+Hub:RegisterModule("TP 1", function()
+    local char = game.Players.LocalPlayer.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        tpPosition = char.HumanoidRootPart.CFrame
+        print("[Emerson Hub] Posición guardada")
+    end
+end)
+
+-- TP 2: Teletransportar a la posición guardada
+Hub:RegisterModule("TP 2", function()
+    local char = game.Players.LocalPlayer.Character
+    if tpPosition and char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = tpPosition
+        print("[Emerson Hub] Teletransportado")
+    end
+end)
+
+-- Multi Jump
+local jumpsLeft = 0
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if multiJumpEnabled then
+        local humanoid = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            if humanoid.FloorMaterial ~= Enum.Material.Air then
+                jumpsLeft = extraJumps
+            elseif jumpsLeft > 0 then
+                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                jumpsLeft -= 1
+            end
+        end
+    end
+end)
+
+Hub:RegisterModule("Multi Jump", function()
+    multiJumpEnabled = not multiJumpEnabled
+    print("[Emerson Hub] Multi Jump:", multiJumpEnabled and "ON" or "OFF")
+end)
+
+-- Speed Boost
+Hub:RegisterModule("Speed Boost", function()
+    local humanoid = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        if not speedBoostEnabled then
+            humanoid.WalkSpeed = humanoid.WalkSpeed * 3
+            speedBoostEnabled = true
+            print("[Emerson Hub] Speed Boost ON")
+        else
+            humanoid.WalkSpeed = 16
+            speedBoostEnabled = false
+            print("[Emerson Hub] Speed Boost OFF")
+        end
+    end
+end)
+
+local UIS = game:GetService('UserInputService')
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.F1 then
+        if Hub.UI and Hub.UI.Root then
+            Hub.UI.Root.Enabled = not Hub.UI.Root.Enabled
+        end
+    end
+end)
+
+return Hub
